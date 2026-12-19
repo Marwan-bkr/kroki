@@ -1,0 +1,14 @@
+flowchart TD
+    A[Quick Draw PNGs 254x254] --> B[Resize 28x28 + binarize]
+    B --> C[Select 3 classes - cache tensors]
+    C --> D[Train classifier on real images]
+    C --> E[Level 0 VAE]
+    E --> F[Level 1 GAN]
+    F --> G[Level 2 DDPM]
+    G --> H[Level 3 Latent Diffusion]
+    D --> I[Shared evaluation - judge all levels]
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+    I --> J[results.csv + 16-image grids]
