@@ -1,14 +1,15 @@
 flowchart TD
-    A[Quick Draw PNGs 254x254] --> B[Resize 28x28 + binarize]
-    B --> C[Select 3 classes - cache tensors]
-    C --> D[Train classifier on real images]
-    C --> E[Level 0 VAE]
-    E --> F[Level 1 GAN]
-    F --> G[Level 2 DDPM]
-    G --> H[Level 3 Latent Diffusion]
-    D --> I[Shared evaluation - judge all levels]
+    A[Quick Draw PNGs 254x254] --> B[binarize + center-crop ink -> 28x28]
+    B --> C1[3-class cache dataset.npz<br/>cat tree apple 9k]
+    B --> C2[A/B cache dataset_ab.npz<br/>49 classes ~147k]
+    C1 --> D[Train ONE classifier on real 3-class images]
+    C1 --> F[Level 1 GAN]
+    C1 --> G[Level 2 DDPM + hand-written DDIM]
+    C2 --> E[Level 0 VAE]
+    E --> H[Level 3 latent diffusion in VAE space]
+    D --> I[Shared evaluation: coverage diversity FID/KID timing]
     E --> I
     F --> I
     G --> I
     H --> I
-    I --> J[results.csv + 16-image grids]
+    I --> J[results.csv + 16-image grids + REPORT.md]
