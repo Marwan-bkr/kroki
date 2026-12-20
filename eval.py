@@ -82,7 +82,8 @@ def main():
         samples = ck.get("samples")          # torch tensor [N,1,28,28]
         coverage = diversity = fid = kid = "n/a"
         if real is not None and samples is not None:
-            samp_np = samples.squeeze(1).numpy()
+            samples = samples.to(DEVICE)
+            samp_np = samples.squeeze(1).cpu().numpy()
             clf = DoodleClassifier(3).to(DEVICE)
             m = load_latest("clf")
             if m:

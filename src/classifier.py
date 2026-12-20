@@ -39,7 +39,7 @@ def train_classifier(X: torch.Tensor, y: torch.Tensor, epochs: int = 12,
     torch.manual_seed(42)
     n = X.shape[0]
     n_val = int(n * val_split)
-    perm = torch.randperm(n)
+    perm = torch.randperm(n, device=X.device)
     X_train, y_train = X[perm[n_val:]], y[perm[n_val:]]
     X_val, y_val = X[perm[:n_val]], y[perm[:n_val]]
 

@@ -51,6 +51,10 @@ def ddpm_loss(model, x0, scheduler, t=None):
     return torch.mean((eps - eps_hat) ** 2), t
 
 
+def _predict_x0_from_eps(x, eps, alphabar):
+    return (x - torch.sqrt(1 - alphabar) * eps) / torch.sqrt(alphabar)
+
+
 # --------------------------------------------------------------------------- #
 # Hand-written DDPM ancestral sampler.
 # --------------------------------------------------------------------------- #
@@ -75,7 +79,7 @@ def ddpm_sample(model, scheduler, shape, n_steps=None, seed=None):
         ab_t = scheduler.alphabar[t - 1].clamp_min(1e-12)
         ab_prev = scheduler.alphabar[t - 2].clamp_min(1e-12) if t > 1 else torch.ones_like(ab_t)
         # x0 predicted from noise, then posterior mean (canonical form)
-        x0_pred = (x - torch.sqrt(ab_t) * eps) / torch.sqrt(1 - ab_t)
+        x0_pred = _predict_x0_from_eps(x, eps, ab_t)
         x0_pred = x0_pred.clamp(-1, 1)
         # Posterior mean of q(x_{t-1} | x_t, x0_pred):
         #   coeff1 * x0_pred + coeff2 * x_t
@@ -114,8 +118,9 @@ def ddim_sample(model, scheduler, shape, n_steps=50, eta=0.0, seed=None):
         eps = model(x, t_t)
         ab_t = scheduler.alphabar[t].clamp_min(1e-12)
         ab_prev = scheduler.alphabar[max(t_next, 0)].clamp_min(1e-12)
-        x0_pred = (x - torch.sqrt(ab_t) * eps) / torch.sqrt(1 - ab_t)
+        x0_pred = _predict_x0_from_eps(x, eps, ab_t)
         x0_pred = x0_pred.clamp(-1, 1)
+        eps = (x - torch.sqrt(ab_t) * x0_pred) / torch.sqrt((1 - ab_t).clamp_min(1e-12))
         sigma = eta * torch.sqrt((1 - ab_prev) / (1 - ab_t).clamp_min(1e-12) * (1 - ab_t / ab_prev.clamp_min(1e-12)).clamp_min(0))
         c = torch.sqrt(1 - ab_prev - sigma ** 2).clamp_min(0)
         noise = torch.randn_like(x) if eta > 0 and t_next > 0 else 0.0

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import os
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,19 +26,42 @@ CKPT_DIR = ROOT / "src" / "checkpoints"
 EVIDENCE = ROOT / "evidence"
 RESULTS_CSV = ROOT / "results.csv"
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+if not torch.cuda.is_available():
+    raise RuntimeError("CUDA is required for model training and generation.")
+
+DEVICE = "cuda"
 
 # --------------------------------------------------------------------------- #
 # Dataset loading
 # --------------------------------------------------------------------------- #
-def load_class_images(class_dir: str | Path, n: int | None = None) -> np.ndarray:
+def load_class_images(
+    class_dir: str | Path,
+    n: int | None = None,
+    *,
+    skip_empty_files: bool = False,
+) -> np.ndarray:
     """Load all PNGs from one class folder, return uint8 array of 28x28.
 
-    Drawings are sparse; we keep the ink bounding box and center-crop into 28x28
-    so the shape is preserved after downsampling (data-quality remedy #3).
+    Drawings are sparse; we keep the ink bounding box, center-pad it to a square,
+    and resize to 28x28 so the shape is not shifted toward a corner. When
+    ``skip_empty_files`` is enabled, zero-byte files from an in-progress archive
+    extraction are reported and skipped.
     """
     d = Path(class_dir)
     files = sorted(d.glob("*.png"))
+    if skip_empty_files:
+        non_empty_files = []
+        empty_files = []
+        for fp in files:
+            (non_empty_files if fp.stat().st_size else empty_files).append(fp)
+        if empty_files:
+            examples = ", ".join(fp.name for fp in empty_files[:3])
+            print(
+                f"Skipping {len(empty_files)} zero-byte PNG(s) in {d.name}; "
+                f"examples: {examples}",
+                flush=True,
+            )
+        files = non_empty_files
     if n is not None:
         files = files[:n]
     imgs = np.zeros((len(files), 28, 28), dtype=np.uint8)
@@ -55,19 +79,46 @@ def load_class_images(class_dir: str | Path, n: int | None = None) -> np.ndarray
         # pad to square
         side = max(h, w)
         pad = np.zeros((side, side), dtype=np.float32)
-        pad[:h, :w] = crop
-        # normalize (white background where pad=0 -> subtract from ink)
+        top, left = (side - h) // 2, (side - w) // 2
+        pad[top:top + h, left:left + w] = crop
+        # Preserve the cached convention: white ink on a black background.
         pimg = Image.fromarray((pad * 255).astype(np.uint8)).resize((28, 28))
         imgs[i] = np.asarray(pimg)
     return imgs
 
 
-def build_dataset(class_dirs: dict[str, str | Path], n_per_class: int | None = None) -> tuple[np.ndarray, np.ndarray]:
-    """Return (X, y) with X float32 [N,28,28] in {0,1} and labels 0..C-1."""
-    Xs, ys = [], []
-    for idx, (name, d) in enumerate(class_dirs.items()):
-        Xs.append(load_class_images(d, n_per_class))
-        ys.append(np.full(len(Xs[-1]), idx, dtype=np.int64))
+def _load_class_images_task(
+    task: tuple[str | Path, int | None, bool],
+) -> np.ndarray:
+    class_dir, n, skip_empty_files = task
+    return load_class_images(class_dir, n, skip_empty_files=skip_empty_files)
+
+
+def build_dataset(
+    class_dirs: dict[str, str | Path],
+    n_per_class: int | None = None,
+    *,
+    skip_empty_files: bool = False,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return grayscale X [N,28,28] in 0..255 and integer labels 0..C-1."""
+    items = list(class_dirs.items())
+    if not items:
+        raise ValueError("class_dirs must contain at least one class")
+    workers = min(4, len(items))
+    loaded: dict[int, np.ndarray] = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        futures = {
+            pool.submit(
+                _load_class_images_task,
+                (directory, n_per_class, skip_empty_files),
+            ): i
+            for i, (_, directory) in enumerate(items)
+        }
+        for i, future in enumerate(as_completed(futures), start=1):
+            loaded[futures[future]] = future.result()
+            print(f"loaded doodle class {i}/{len(items)}", flush=True)
+    Xs = [loaded[i] for i in range(len(items))]
+    ys = [np.full(len(images), idx, dtype=np.int64) for idx, images in enumerate(Xs)]
     X = np.concatenate(Xs).astype(np.float32)
     y = np.concatenate(ys)
     return X, y
@@ -90,6 +141,16 @@ SEED_LIST = make_seed_list()
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def smooth(x, k: int = 50) -> np.ndarray:
+    """Moving average (the GAN lab's `smooth(x, k)` curve smoother).
+
+    Convolve a per-batch training curve with a length-``k`` box filter so the
+    noisy per-step losses become readable without loosing their trend.
+    """
+    x = np.asarray(x, dtype=float)
+    return np.convolve(x, np.ones(k) / k, mode="valid")
 
 
 def append_run(row: dict):
@@ -177,17 +238,17 @@ def fid_kid(real: np.ndarray, fake: np.ndarray) -> tuple[float, float]:
         return float("nan"), float("nan")
 
     def _rgb(x: np.ndarray) -> torch.Tensor:
-        x = torch.from_numpy(x).float().unsqueeze(1).repeat(1, 3, 1, 1)   # [N,3,28,28]
+        x = torch.from_numpy(x).float().unsqueeze(1).to(DEVICE).repeat(1, 3, 1, 1)   # [N,3,28,28]
         x = torch.nn.functional.interpolate(x, size=(299, 299), mode="bilinear", align_corners=False)
         return (x * 255).to(torch.uint8)
 
     r = _rgb(real[:: max(1, len(real) // 300)])      # cap at ~300 for speed
     f = _rgb(fake[:: max(1, len(fake) // 300)])
-    fid = FrechetInceptionDistance(feature=64)
+    fid = FrechetInceptionDistance(feature=64).to(DEVICE)
     fid.update(f, real=False)
     fid.update(r, real=True)
     fv = float(fid.compute())
-    kid = KernelInceptionDistance(feature=64, subsets=50, subset_size=min(50, len(f)))
+    kid = KernelInceptionDistance(feature=64, subsets=50, subset_size=min(50, len(f))).to(DEVICE)
     kid.update(f, real=False)
     kid.update(r, real=True)
     kv = float(kid.compute()[0])

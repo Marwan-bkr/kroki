@@ -9,3 +9,5 @@ torchmetrics>=1.0
 torch-fidelity>=0.3
 jupyter>=1.0
 ipykernel>=6
+kaggle>=1.6.17
+tqdm>=4.66.3

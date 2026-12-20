@@ -12,7 +12,7 @@ A four-level generative image pipeline: **VAE → GAN → DDPM → Latent Diffus
 - MIF, Fethi
 
 ## Prerequisites
-- Python 3.10+ (no GPU required; everything fits on a laptop within ~30 min/level)
+- Python 3.10+ and a CUDA-capable NVIDIA GPU (CUDA is required; CPU fallback is intentionally disabled)
 - `torch`, `torchvision`, `numpy`, `matplotlib`, `Pillow`, `torchmetrics`, `scikit-learn`, `pandas`
 - Recommended: a virtual environment
   ```bash
@@ -27,10 +27,10 @@ A four-level generative image pipeline: **VAE → GAN → DDPM → Latent Diffus
 | URL             | https://www.kaggle.com/datasets/ashishjangra27/doodle-dataset |
 | License         | CC BY 4.0 |
 | Download date   | 2026-12-04 |
-| Size            | ~500 Mo (full set), 3 classes × 3 000 = 9 000 images used |
+| Size            | ~5 GB (full set download), 3 classes × 3 000 = 9 000 images used |
 | Image size      | Native 254×254 `L` (grayscale); resized to **28×28** for the protocol |
 
-We use **3 classes** (chosen below) so every level trains in under 30 minutes on a laptop, per the subject's protocol rules.
+We use **3 classes** (chosen below) so every level trains efficiently on a CUDA-capable machine, per the subject's protocol rules.
 
 ## Levels (each = one notebook)
 | Level | Notebook | What it learns |
@@ -55,16 +55,15 @@ We use **3 classes** (chosen below) so every level trains in under 30 minutes on
    git clone <your-remote>/genai-image-replate.git
    cd genai-image-replate
    ```
-2. Point datasets at your extracted Quick, Draw! PNG folders. Edit `notebooks/00_setup_data.ipynb`
-   (the `DATA_ROOT` cell) to your local `archive/doodle` path, or set `DRAWING_DIRS` to any
-   folder of `<class-name>/<id>.png` subfolders.
+2. Install dependencies and configure Kaggle API credentials. Run the download cell in
+   `notebooks/00_setup_data.ipynb` to download and extract the dataset under `data/doodle/`.
 3. Run the notebooks **in order**:
    ```bash
    jupyter nbconvert --to notebook --execute notebooks/00_setup_data.ipynb
    # …then 01 → 02 → 03 → 04 → 05
    ```
-   Each level notebook saves its model weights, its 16-image grid and its metrics into `src/checkpoints/`
-   and `evidence/`.
+   Each level notebook displays five generated examples and saves model weights and 1,000 generated samples in
+   `src/checkpoints/`; its 16-image grid and training curves go in `evidence/`.
 4. Recompute every number in the report from scratch (no saved predictions needed):
    ```bash
    python eval.py --results results.csv
