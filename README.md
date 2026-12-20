@@ -140,8 +140,6 @@ Each grid uses the same 16 fixed seeds, so the four levels are directly comparab
 - **LLM API usage** Scaleway LLM provider, Deepseek V4 Flash 0731 : `~3€`
 - **GitHub Copilot credits**: `~150 credits = ~1€50`
 
-
-
 ![Metered usage.png](/Users/marwan/Documents/ece-dev/S9/genAI/projet/kroki/local-images/6d738d8d63b3147472fdbc6634e3773834708cc5.png)
 
 - Total: `~16€`
