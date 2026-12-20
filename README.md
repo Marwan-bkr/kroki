@@ -135,11 +135,11 @@ Each grid uses the same 16 fixed seeds, so the four levels are directly comparab
 
 - **Azure ML compute instance** — `Standard_NC4as_T4_v3` (4 vCPU, 28 GB RAM, 176 GB disk, NVIDIA T4 GPU), connected to a local VS Code runtime via the **Azure ML extension**: `11.84€`
 
-![](/Users/marwan/Documents/ece-dev/S9/genAI/projet/kroki/local-images/02b1085dafdade05df997ae516da0e4d4c3d0dd2.png)
+![](local-images/02b1085dafdade05df997ae516da0e4d4c3d0dd2.png)
 
 - **LLM API usage** Scaleway LLM provider, Deepseek V4 Flash 0731 : `~3€`
 - **GitHub Copilot credits**: `~150 credits = ~1€50`
 
-![](/Users/marwan/Documents/ece-dev/S9/genAI/projet/kroki/local-images/6d738d8d63b3147472fdbc6634e3773834708cc5.png)
+![](local-images/6d738d8d63b3147472fdbc6634e3773834708cc5.png)
 
 - Total: `~16€`
