@@ -27,6 +27,11 @@ same image count** — recording one honest row per run in `results.csv` and rec
 - A **Kaggle API token** (env var `KAGGLE_API_TOKEN`) to download the dataset from within notebook `00`.
 - Recommended: a virtual environment.
 
+<video width="320" height="240" controls>
+  <source src="https://pub-080718eb748f4bb1803fd800937eb232.r2.dev/obsidian-pics/20261222174840416.MP4" type="video/mp4">
+  Your browser does not support the video tag.
+</video>
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
