@@ -18,7 +18,7 @@ latent diffusion over the VAE space), and score each level with the **same class
 same image count** — recording one honest row per run in `results.csv` and recomputing every number with
 `eval.py`.
 
-![Summary video](https://pub-080718eb748f4bb1803fd800937eb232.r2.dev/obsidian-pics/20261222174840416.MP4)
+[![Summary video](local-images/f1f531829ec4ae84436825402cc5c753c173848b.png)](https://pub-080718eb748f4bb1803fd800937eb232.r2.dev/obsidian-pics/20261222174840416.MP4)
 
 ## Prerequisites
 
